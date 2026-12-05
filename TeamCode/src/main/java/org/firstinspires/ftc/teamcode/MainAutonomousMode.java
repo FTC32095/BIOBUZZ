@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.mechanisims.InTake;
@@ -12,19 +11,30 @@ import org.firstinspires.ftc.teamcode.mechanisims.MecanumDrive;
 @Autonomous
 public class MainAutonomousMode extends OpMode {
 
-    private static final double ROLL_FORWARD_TIME = 0.75;
-    private static final double ROTATE_TIME_ROF = 0.5;
-    private static final double STRAFE_TIME_LOF = 2.0;
-    private static final double STRAFE_TIME_ROF = 0.75;
     private static final double ROLL_FORWARD_SPEED = 0.3;
     private static final double ROTATE_SPEED = 0.3;
     private static final double STRAFE_SPEED = 0.6;
 
+
     private final ElapsedTime timer = new ElapsedTime();
 
     private enum StartingPosition {
-        LeftOfFlower, RightOfFlower
+        LeftOfLoadingZone(0.25,0.0,0.25,0.0,1.0,0),
+        RightOfLoadingZone(0.25,0.0,0.25,0.0,-1.0,0),
+        AcrossFromGoal(0.75,0.5,0.0,1.7,1.0,4);
 
+        final double firstRollForwardTime,rotateTime,strafeTime,secondRollForwardTime, strafeDirection;
+        final int shotsToFire;
+
+
+        StartingPosition(double firstRollForwardTime, double rotateTime, double strafeTime, double secondRollForwardTime, double strafeDirection, int shotsToFire) {
+            this.firstRollForwardTime = firstRollForwardTime;
+            this.rotateTime = rotateTime;
+            this.strafeTime = strafeTime;
+            this.secondRollForwardTime = secondRollForwardTime;
+            this.strafeDirection = strafeDirection;
+            this.shotsToFire = shotsToFire;
+        }
     }
 
     private int shotsToFire = 4;
@@ -37,7 +47,7 @@ public class MainAutonomousMode extends OpMode {
         Complete
     }
 
-    private StartingPosition startingPosition = StartingPosition.LeftOfFlower;
+    private StartingPosition startingPosition = StartingPosition.LeftOfLoadingZone;
     private State state = State.RollForward;
 
     double launchSpeedMultiplier = 1.0;
@@ -73,10 +83,11 @@ public class MainAutonomousMode extends OpMode {
         switch (state) {
             case RollForward:
                 mecanumDrive.drive(ROLL_FORWARD_SPEED, 0.0, 0.0);
-                if (timer.seconds() >= ROLL_FORWARD_TIME) {
+                if (timer.seconds() >=  startingPosition.firstRollForwardTime) {
                     mecanumDrive.stop();
                     timer.reset();
                     state = State.Launching;
+                    shotsToFire = startingPosition.shotsToFire;
                 }
                 break;
 
@@ -98,7 +109,7 @@ public class MainAutonomousMode extends OpMode {
 
             case Rotating:
                 mecanumDrive.drive(0.0, 0.0, ROTATE_SPEED);
-                if (startingPosition == StartingPosition.LeftOfFlower || timer.seconds() >= ROTATE_TIME_ROF) {
+                if (timer.seconds() >= startingPosition.rotateTime) {
                     mecanumDrive.stop();
                     state = State.Strafing;
                     timer.reset();
@@ -106,9 +117,8 @@ public class MainAutonomousMode extends OpMode {
                 break;
 
             case Strafing:
-                mecanumDrive.drive(0.0, STRAFE_SPEED, 0.0);
-                double secondsToStrafe = startingPosition == StartingPosition.LeftOfFlower ? STRAFE_TIME_LOF : STRAFE_TIME_ROF;
-                if (timer.seconds() >= secondsToStrafe) {
+                mecanumDrive.drive(0.0, startingPosition.strafeDirection * STRAFE_SPEED, 0.0);
+                if (timer.seconds() >= startingPosition.strafeTime) {
                     mecanumDrive.stop();
                     timer.reset();
                     state = State.Complete;
@@ -141,10 +151,20 @@ public class MainAutonomousMode extends OpMode {
         telemetry.addData("change intakespeed", "dpad left/right");
         telemetry.addData("intakeSpeedMultiplier", intakeSpeedMultiplier);
 
-        if (gamepad1.left_stick_button) {
-            startingPosition = startingPosition == StartingPosition.LeftOfFlower ? StartingPosition.RightOfFlower : StartingPosition.LeftOfFlower;
+        if (gamepad1.aWasPressed()) {
+            switch(startingPosition) {
+                case LeftOfLoadingZone:
+                    startingPosition = StartingPosition.RightOfLoadingZone;
+                    break;
+                case RightOfLoadingZone:
+                    startingPosition = StartingPosition.AcrossFromGoal;
+                    break;
+                case AcrossFromGoal:
+                    startingPosition = StartingPosition.LeftOfLoadingZone;
+                    break;
+            }
         }
-        telemetry.addData("toggle starting position", "press left stick");
+        telemetry.addData("toggle starting position", "press A");
         telemetry.addData("curent starting position", startingPosition);
     }
 
